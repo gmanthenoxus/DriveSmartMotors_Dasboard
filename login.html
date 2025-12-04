@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - DriveSmart Motors</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-logo">
+                <h1>🚗 DriveSmart Motors</h1>
+                <p>Management System</p>
+            </div>
+            
+            <div id="alertContainer"></div>
+            
+            <form id="loginForm">
+                <div class="form-group">
+                    <label class="form-label" for="email">Email Address</label>
+                    <input type="email" id="email" class="form-control" placeholder="Enter your email" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <input type="password" id="password" class="form-control" placeholder="Enter your password" required>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                    <span id="loginBtnText">Sign In</span>
+                    <span id="loginSpinner" class="spinner hidden"></span>
+                </button>
+            </form>
+            
+            <div class="text-center mt-3">
+                <p>Don't have an account? <a href="#" id="showSignUp">Sign Up</a></p>
+            </div>
+            
+            <!-- Sign Up Form (Hidden by default) -->
+            <form id="signUpForm" class="hidden">
+                <h3 class="mb-2">Create Account</h3>
+                
+                <div class="form-group">
+                    <label class="form-label" for="signupEmail">Email Address</label>
+                    <input type="email" id="signupEmail" class="form-control" placeholder="Enter your email" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="signupPassword">Password</label>
+                    <input type="password" id="signupPassword" class="form-control" placeholder="Create a password (min 6 chars)" required minlength="6">
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="confirmPassword">Confirm Password</label>
+                    <input type="password" id="confirmPassword" class="form-control" placeholder="Confirm your password" required>
+                </div>
+                
+                <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 1rem;">
+                    Create Account
+                </button>
+                
+                <div class="text-center mt-2">
+                    <a href="#" id="showLogin">Back to Login</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabaseConfig.js"></script>
+    <script>
+        // Check if already logged in
+        (async () => {
+            const user = await window.supabaseConfig.getCurrentUser();
+            if (user) {
+                window.location.href = 'dashboard.html';
+            }
+        })();
+
+        // DOM Elements
+        const loginForm = document.getElementById('loginForm');
+        const signUpForm = document.getElementById('signUpForm');
+        const alertContainer = document.getElementById('alertContainer');
+
+        // Show alert message
+        function showAlert(message, type = 'error') {
+            alertContainer.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+            setTimeout(() => alertContainer.innerHTML = '', 5000);
+        }
+
+        // Toggle forms
+        document.getElementById('showSignUp').addEventListener('click', (e) => {
+            e.preventDefault();
+            loginForm.classList.add('hidden');
+            signUpForm.classList.remove('hidden');
+        });
+
+        document.getElementById('showLogin').addEventListener('click', (e) => {
+            e.preventDefault();
+            signUpForm.classList.add('hidden');
+            loginForm.classList.remove('hidden');
+        });
+
+        // Login handler
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            document.getElementById('loginBtnText').textContent = 'Signing in...';
+            
+            const { data, error } = await window.supabaseClient.auth.signInWithPassword({
+                email, password
+            });
+            
+            if (error) {
+                showAlert(error.message);
+                document.getElementById('loginBtnText').textContent = 'Sign In';
+            } else {
+                window.location.href = 'dashboard.html';
+            }
+        });
+
+        // Sign up handler
+        signUpForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('signupEmail').value;
+            const password = document.getElementById('signupPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (password !== confirmPassword) {
+                showAlert('Passwords do not match');
+                return;
+            }
+            
+            const { data, error } = await window.supabaseClient.auth.signUp({
+                email, password
+            });
+            
+            if (error) {
+                showAlert(error.message);
+            } else {
+                showAlert('Account created! Please check your email to verify.', 'success');
+                signUpForm.classList.add('hidden');
+                loginForm.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
+

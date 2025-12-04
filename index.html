@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveSmart Motors - Management System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">DriveSmart Motors</a>
+        <ul class="navbar-nav">
+            <li><a href="dashboard.html" class="nav-link">Dashboard</a></li>
+            <li><a href="viewTables.html" class="nav-link">View Tables</a></li>
+            <li><a href="runQueries.html" class="nav-link">Run Queries</a></li>
+            <li><a href="useCases.html" class="nav-link">Use Cases</a></li>
+            <li><a href="#" class="nav-link" id="logoutBtn">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <div class="card text-center" style="padding: 3rem;">
+            <h1 style="font-size: 2.5rem; margin-bottom: 1rem;">DriveSmart Motors</h1>
+            <p style="font-size: 1.25rem; color: var(--text-secondary); margin-bottom: 2rem;">
+                Complete Dealership Management System
+            </p>
+            
+            <div class="grid grid-4" style="margin-top: 2rem;">
+                <a href="dashboard.html" class="use-case-card" style="text-decoration: none;">
+                    <h3>📊 Dashboard</h3>
+                    <p>View key metrics and statistics</p>
+                </a>
+                
+                <a href="viewTables.html" class="use-case-card" style="text-decoration: none;">
+                    <h3>📋 View Tables</h3>
+                    <p>Browse all database tables</p>
+                </a>
+                
+                <a href="runQueries.html" class="use-case-card" style="text-decoration: none;">
+                    <h3>🔍 Run Queries</h3>
+                    <p>Execute predefined reports</p>
+                </a>
+                
+                <a href="useCases.html" class="use-case-card" style="text-decoration: none;">
+                    <h3>⚙️ Use Cases</h3>
+                    <p>Business process forms</p>
+                </a>
+            </div>
+        </div>
+        
+        <div class="grid grid-2 mt-3">
+            <div class="card">
+                <div class="card-header">System Features</div>
+                <ul style="list-style: none; padding: 0;">
+                    <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border-color);">
+                        View all database tables
+                    </li>
+                    <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border-color);">
+                        Run 10 predefined queries (Task 5)
+                    </li>
+                    <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border-color);">
+                        Customer management
+                    </li>
+                    <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border-color);">
+                        Sales processing
+                    </li>
+                    <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border-color);">
+                        Service scheduling
+                    </li>
+                    <li style="padding: 0.5rem 0;">
+                        Inventory management
+                    </li>
+                </ul>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">Quick Stats</div>
+                <div id="quickStats">
+                    <p class="text-center" style="padding: 2rem;">Loading statistics...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabaseConfig.js"></script>
+    <script src="app.js"></script>
+    <script>
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async () => {
+            await initApp();
+            await loadQuickStats();
+        });
+
+        // Load quick statistics
+        async function loadQuickStats() {
+            const statsContainer = document.getElementById('quickStats');
+            try {
+                const [carsResult, customersResult, salesResult] = await Promise.all([
+                    supabaseClient.from('cars').select('car_id', { count: 'exact', head: true }),
+                    supabaseClient.from('customers').select('customer_id', { count: 'exact', head: true }),
+                    supabaseClient.from('sales').select('sale_id', { count: 'exact', head: true })
+                ]);
+
+                statsContainer.innerHTML = `
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; text-align: center;">
+                        <div>
+                            <div style="font-size: 2rem; font-weight: bold; color: var(--primary-color);">
+                                ${carsResult.count || 0}
+                            </div>
+                            <div style="color: var(--text-secondary);">Cars</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 2rem; font-weight: bold; color: var(--success-color);">
+                                ${customersResult.count || 0}
+                            </div>
+                            <div style="color: var(--text-secondary);">Customers</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 2rem; font-weight: bold; color: var(--warning-color);">
+                                ${salesResult.count || 0}
+                            </div>
+                            <div style="color: var(--text-secondary);">Sales</div>
+                        </div>
+                    </div>
+                `;
+            } catch (error) {
+                statsContainer.innerHTML = '<p class="text-center">Unable to load statistics</p>';
+            }
+        }
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Run Queries - DriveSmart Motors</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .query-sql { background: #1e293b; color: #e2e8f0; padding: 1rem; border-radius: 6px; 
+                     font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; 
+                     max-height: 200px; overflow-y: auto; margin-top: 1rem; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">DriveSmart Motors</a>
+        <ul class="navbar-nav">
+            <li><a href="dashboard.html" class="nav-link">Dashboard</a></li>
+            <li><a href="viewTables.html" class="nav-link">View Tables</a></li>
+            <li><a href="runQueries.html" class="nav-link active">Run Queries</a></li>
+            <li><a href="useCases.html" class="nav-link">Use Cases</a></li>
+            <li><a href="#" class="nav-link" id="logoutBtn">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 class="mb-3">Run Queries (Task 5)</h1>
+        
+        <div class="grid" style="grid-template-columns: 300px minmax(0, 1fr);">
+            <!-- Query List Sidebar -->
+            <div class="card">
+                <div class="card-header">Select Query</div>
+                <div class="query-list" id="queryList">
+                    <div class="query-item" data-query="1">1. Available Cars for Sale</div>
+                    <div class="query-item" data-query="2">2. Sales Revenue by Month</div>
+                    <div class="query-item" data-query="3">3. Sales by Staff Member</div>
+                    <div class="query-item" data-query="4">4. Customer Purchase History</div>
+                    <div class="query-item" data-query="5">5. Upcoming Services</div>
+                    <div class="query-item" data-query="6">6. Sales Above Average</div>
+                    <div class="query-item" data-query="7">7. Top 5 Selling Models</div>
+                    <div class="query-item" data-query="8">8. Inventory Age Analysis</div>
+                    <div class="query-item" data-query="9">9. Service Performance</div>
+                    <div class="query-item" data-query="10">10. Comprehensive Sales Report</div>
+                </div>
+            </div>
+
+            <!-- Query Results -->
+            <div class="card" style="min-width: 0; overflow: hidden;">
+                <div class="card-header">
+                    <span id="queryTitle">Select a query to run</span>
+                    <button id="showSqlBtn" class="btn btn-outline" style="float: right; padding: 0.25rem 0.75rem; font-size: 0.85rem;" onclick="toggleSQL()">Show SQL</button>
+                </div>
+                <div id="alertContainer"></div>
+                <div id="sqlContainer" class="hidden">
+                    <pre class="query-sql" id="sqlDisplay"></pre>
+                </div>
+                <div class="table-container" id="queryResults" style="max-height: 500px;">
+                    <p class="text-center" style="padding: 3rem; color: var(--text-secondary);">
+                        Click on a query from the left panel to execute it
+                    </p>
+                </div>
+                <div id="recordCount" class="mt-2 text-right" style="color: var(--text-secondary);"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabaseConfig.js"></script>
+    <script src="app.js"></script>
+    <script>
+        let currentSQL = '';
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            await initApp();
+            setupQuerySelection();
+        });
+
+        function toggleSQL() {
+            const container = document.getElementById('sqlContainer');
+            const btn = document.getElementById('showSqlBtn');
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                btn.textContent = 'Hide SQL';
+            } else {
+                container.classList.add('hidden');
+                btn.textContent = 'Show SQL';
+            }
+        }
+
+        function setupQuerySelection() {
+            const queryItems = document.querySelectorAll('.query-item[data-query]');
+            queryItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    queryItems.forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+                    runQuery(parseInt(item.dataset.query), item.textContent.trim());
+                });
+            });
+        }
+
+        async function runQuery(queryId, displayName) {
+            const queryTitle = document.getElementById('queryTitle');
+            const queryResults = document.getElementById('queryResults');
+            const recordCount = document.getElementById('recordCount');
+            const alertContainer = document.getElementById('alertContainer');
+            const sqlDisplay = document.getElementById('sqlDisplay');
+
+            queryTitle.textContent = displayName;
+            queryResults.innerHTML = '<p class="text-center"><span class="spinner"></span> Running query...</p>';
+            alertContainer.innerHTML = '';
+            recordCount.textContent = '';
+
+            // Get the SQL for this query
+            currentSQL = getQuerySQL(queryId);
+            sqlDisplay.textContent = currentSQL;
+
+            // Run the query directly
+            await runDirectQuery(queryId);
+        }
+
+        async function runDirectQuery(queryId) {
+            const queryResults = document.getElementById('queryResults');
+            const recordCount = document.getElementById('recordCount');
+            
+            try {
+                let data, error;
+                
+                // Execute query based on ID using Supabase client
+                switch(queryId) {
+                    case 1: // Available Cars
+                        ({ data, error } = await supabaseClient
+                            .from('cars')
+                            .select(`car_id, vin, year, colour, mileage, fuel_type, transmission, price, status, purchase_date,
+                                car_models (model_name, car_makes (make_name))`)
+                            .eq('status', 'Available')
+                            .order('price', { ascending: false }));
+                        break;
+                    case 2: // Sales by Month
+                        ({ data, error } = await supabaseClient
+                            .from('sales')
+                            .select('sale_id, sale_date, sale_price'));
+                        if (data) data = aggregateSalesByMonth(data);
+                        break;
+                    case 3: // Sales by Staff
+                        ({ data, error } = await supabaseClient
+                            .from('sales')
+                            .select(`sale_id, sale_price, sale_date, staff (staff_id, first_name, last_name, position, departments (department_name))`)
+                            .order('sale_price', { ascending: false }));
+                        if (data) data = aggregateSalesByStaff(data);
+                        break;
+                    case 4: // Customer Purchase History
+                        ({ data, error } = await supabaseClient
+                            .from('sales')
+                            .select(`*, customers (*), cars (*, car_models (*, car_makes (*))), staff (first_name, last_name)`)
+                            .order('sale_date', { ascending: false }));
+                        break;
+                    case 5: // Upcoming Services
+                        ({ data, error } = await supabaseClient
+                            .from('services')
+                            .select(`*, cars (*, car_models (*, car_makes (*))), service_types (*), staff (*)`)
+                            .gte('next_service_date', new Date().toISOString().split('T')[0])
+                            .order('next_service_date', { ascending: true }));
+                        break;
+                    case 6: // Sales Above Average
+                        ({ data, error } = await supabaseClient.from('sales').select('sale_price'));
+                        if (data) {
+                            const avg = data.reduce((s, r) => s + r.sale_price, 0) / data.length;
+                            ({ data, error } = await supabaseClient
+                                .from('sales')
+                                .select(`*, customers (*), cars (*, car_models (*, car_makes (*))), staff (*, departments (*))`)
+                                .gt('sale_price', avg)
+                                .order('sale_price', { ascending: false }));
+                        }
+                        break;
+                    case 7: // Top Selling Models
+                        ({ data, error } = await supabaseClient
+                            .from('sales')
+                            .select(`cars (car_models (model_name, car_makes (make_name)))`));
+                        if (data) data = aggregateTopModels(data);
+                        break;
+                    case 8: // Inventory Age
+                        ({ data, error } = await supabaseClient
+                            .from('cars')
+                            .select(`*, car_models (*, car_makes (*))`)
+                            .in('status', ['Available', 'Reserved'])
+                            .order('purchase_date', { ascending: true }));
+                        if (data) data = calculateInventoryAge(data);
+                        break;
+                    case 9: // Service Performance
+                        ({ data, error } = await supabaseClient
+                            .from('services')
+                            .select(`*, staff (*, departments (*)), service_types (*)`));
+                        if (data) data = aggregateServicePerformance(data);
+                        break;
+                    case 10: // Comprehensive Sales Report
+                        ({ data, error } = await supabaseClient
+                            .from('sales')
+                            .select(`*, customers (*), cars (*, car_models (*, car_makes (*))), staff (*, departments (*))`)
+                            .order('sale_date', { ascending: false }));
+                        break;
+                    default:
+                        throw new Error('Invalid query ID');
+                }
+
+                if (error) throw error;
+                displayResults(data);
+            } catch (error) {
+                document.getElementById('alertContainer').innerHTML =
+                    `<div class="alert alert-error">Error: ${error.message}</div>`;
+                queryResults.innerHTML = '';
+            }
+        }
+
+        function displayResults(data) {
+            const queryResults = document.getElementById('queryResults');
+            const recordCount = document.getElementById('recordCount');
+
+            if (!data || data.length === 0) {
+                queryResults.innerHTML = '<p class="text-center" style="padding: 2rem;">No results found</p>';
+                recordCount.textContent = '0 records';
+                return;
+            }
+
+            // Flatten the data to handle nested objects from joins
+            const flattenedData = data.map(row => flattenObject(row));
+
+            recordCount.textContent = `${flattenedData.length} records found`;
+            const columns = Object.keys(flattenedData[0]);
+
+            let html = '<table><thead><tr>';
+            columns.forEach(col => { html += `<th>${formatColumnName(col)}</th>`; });
+            html += '</tr></thead><tbody>';
+
+            flattenedData.forEach(row => {
+                html += '<tr>';
+                columns.forEach(col => {
+                    let value = row[col];
+                    if (col.includes('date') && value && !isNaN(Date.parse(value))) {
+                        value = new Date(value).toLocaleDateString();
+                    }
+                    if ((col.includes('price') || col.includes('revenue') || col.includes('cost') || col.includes('total') || col.includes('salary')) && typeof value === 'number') {
+                        value = '£' + value.toLocaleString();
+                    }
+                    if (value === null || value === undefined) value = '-';
+                    if (typeof value === 'boolean') value = value ? '✅' : '❌';
+                    html += `<td>${value}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            queryResults.innerHTML = html;
+        }
+
+        // Flatten nested objects from Supabase joins into a single-level object
+        function flattenObject(obj, prefix = '') {
+            const result = {};
+            for (const key in obj) {
+                const value = obj[key];
+                const newKey = prefix ? `${prefix}_${key}` : key;
+
+                if (value && typeof value === 'object' && !Array.isArray(value)) {
+                    // Recursively flatten nested objects
+                    Object.assign(result, flattenObject(value, key));
+                } else {
+                    result[newKey] = value;
+                }
+            }
+            return result;
+        }
+
+        function formatColumnName(name) {
+            return name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        // Aggregation helper functions
+        function aggregateSalesByMonth(data) {
+            const monthly = {};
+            data.forEach(s => {
+                const month = new Date(s.sale_date).toLocaleString('default', { month: 'long', year: 'numeric' });
+                if (!monthly[month]) monthly[month] = { month, count: 0, total: 0, prices: [] };
+                monthly[month].count++;
+                monthly[month].total += s.sale_price;
+                monthly[month].prices.push(s.sale_price);
+            });
+            return Object.values(monthly).map(m => ({
+                sale_month: m.month, number_of_sales: m.count, total_revenue: m.total,
+                average_sale: Math.round(m.total / m.count),
+                highest_sale: Math.max(...m.prices), lowest_sale: Math.min(...m.prices)
+            }));
+        }
+
+        function aggregateSalesByStaff(data) {
+            const byStaff = {};
+            data.forEach(s => {
+                if (!s.staff) return;
+                const key = s.staff.staff_id;
+                if (!byStaff[key]) byStaff[key] = {
+                    staff_id: key, salesperson: `${s.staff.first_name} ${s.staff.last_name}`,
+                    position: s.staff.position, department: s.staff.departments?.department_name,
+                    count: 0, total: 0, dates: []
+                };
+                byStaff[key].count++;
+                byStaff[key].total += s.sale_price;
+                byStaff[key].dates.push(s.sale_date);
+            });
+            return Object.values(byStaff).map(st => ({
+                staff_id: st.staff_id, salesperson: st.salesperson, position: st.position,
+                department: st.department, total_sales: st.count, total_revenue: st.total,
+                average_sale: Math.round(st.total / st.count), commission_2pc: Math.round(st.total * 0.02)
+            })).sort((a, b) => b.total_revenue - a.total_revenue);
+        }
+
+        function aggregateTopModels(data) {
+            const byModel = {};
+            data.forEach(s => {
+                if (!s.cars?.car_models) return;
+                const key = `${s.cars.car_models.car_makes?.make_name} ${s.cars.car_models.model_name}`;
+                if (!byModel[key]) byModel[key] = { model: key, count: 0 };
+                byModel[key].count++;
+            });
+            return Object.values(byModel).sort((a, b) => b.count - a.count).slice(0, 5)
+                .map(m => ({ model: m.model, units_sold: m.count, market_share: ((m.count / data.length) * 100).toFixed(1) + '%' }));
+        }
+
+        function calculateInventoryAge(data) {
+            const today = new Date();
+            return data.map(c => {
+                const days = Math.floor((today - new Date(c.purchase_date)) / (1000 * 60 * 60 * 24));
+                let category = 'New Stock';
+                if (days >= 120) category = 'URGENT - Over 120 days';
+                else if (days >= 90) category = 'High Priority - 90-119 days';
+                else if (days >= 60) category = 'Review Needed - 60-89 days';
+                else if (days >= 30) category = 'Monitor - 30-59 days';
+                return {
+                    car_id: c.car_id, vin: c.vin,
+                    car: `${c.car_models?.car_makes?.make_name} ${c.car_models?.model_name}`,
+                    year: c.year, price: c.price, status: c.status, days_in_inventory: days, category
+                };
+            });
+        }
+
+        function aggregateServicePerformance(data) {
+            const byTech = {};
+            data.forEach(s => {
+                if (!s.staff || s.staff.departments?.department_name !== 'Service') return;
+                const key = s.staff.staff_id;
+                if (!byTech[key]) byTech[key] = {
+                    staff_id: key, technician: `${s.staff.first_name} ${s.staff.last_name}`,
+                    position: s.staff.position, count: 0, hours: 0, parts: 0
+                };
+                byTech[key].count++;
+                byTech[key].hours += s.actual_labor_hours || 0;
+                byTech[key].parts += s.parts_cost || 0;
+            });
+            return Object.values(byTech).map(t => ({
+                technician: t.technician, position: t.position, services_performed: t.count,
+                total_labor_hours: t.hours.toFixed(1), parts_revenue: t.parts,
+                avg_hours_per_service: (t.hours / t.count).toFixed(2)
+            })).sort((a, b) => b.services_performed - a.services_performed);
+        }
+
+        function getQuerySQL(queryId) {
+            const queries = {
+                1: `SELECT c.car_id, c.vin, cmk.make_name AS manufacturer, cmd.model_name AS model,
+    c.year, c.colour, c.mileage, c.fuel_type, c.transmission, c.price, c.status
+FROM cars c
+JOIN car_models cmd ON c.model_id = cmd.model_id
+JOIN car_makes cmk ON cmd.make_id = cmk.make_id
+WHERE c.status = 'Available'
+ORDER BY c.price DESC`,
+                2: `SELECT TO_CHAR(s.sale_date, 'Month YYYY') AS sale_month,
+    COUNT(s.sale_id) AS number_of_sales, SUM(s.sale_price) AS total_revenue,
+    AVG(s.sale_price) AS average_sale_price
+FROM sales s
+GROUP BY TO_CHAR(s.sale_date, 'Month YYYY')
+ORDER BY MIN(s.sale_date)`,
+                3: `SELECT st.staff_id, st.first_name || ' ' || st.last_name AS salesperson,
+    COUNT(s.sale_id) AS total_sales, SUM(s.sale_price) AS total_revenue,
+    SUM(s.sale_price) * 0.02 AS estimated_commission
+FROM staff st JOIN sales s ON st.staff_id = s.staff_id
+GROUP BY st.staff_id, st.first_name, st.last_name
+ORDER BY total_revenue DESC`,
+                4: `SELECT cu.customer_id, cu.first_name || ' ' || cu.last_name AS customer_name,
+    s.sale_date, cmk.make_name, cmd.model_name, s.sale_price
+FROM customers cu JOIN sales s ON cu.customer_id = s.customer_id
+JOIN cars c ON s.car_id = c.car_id
+JOIN car_models cmd ON c.model_id = cmd.model_id
+JOIN car_makes cmk ON cmd.make_id = cmk.make_id
+ORDER BY s.sale_date DESC`,
+                5: `SELECT c.car_id, c.vin, cmk.make_name, cmd.model_name, sv.next_service_date
+FROM cars c JOIN services sv ON c.car_id = sv.car_id
+JOIN car_models cmd ON c.model_id = cmd.model_id
+JOIN car_makes cmk ON cmd.make_id = cmk.make_id
+WHERE sv.next_service_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 30`,
+                6: `SELECT s.sale_id, s.sale_date, c.vin, s.sale_price
+FROM sales s JOIN cars c ON s.car_id = c.car_id
+WHERE s.sale_price > (SELECT AVG(sale_price) FROM sales)
+ORDER BY s.sale_price DESC`,
+                7: `SELECT cmk.make_name, cmd.model_name, COUNT(s.sale_id) AS units_sold,
+    SUM(s.sale_price) AS total_revenue
+FROM sales s JOIN cars c ON s.car_id = c.car_id
+JOIN car_models cmd ON c.model_id = cmd.model_id
+JOIN car_makes cmk ON cmd.make_id = cmk.make_id
+GROUP BY cmk.make_name, cmd.model_name
+ORDER BY units_sold DESC LIMIT 5`,
+                8: `SELECT c.car_id, c.vin, cmk.make_name, cmd.model_name, c.price,
+    (CURRENT_DATE - c.purchase_date) AS days_in_inventory
+FROM cars c JOIN car_models cmd ON c.model_id = cmd.model_id
+JOIN car_makes cmk ON cmd.make_id = cmk.make_id
+WHERE c.status IN ('Available', 'Reserved')
+ORDER BY days_in_inventory DESC`,
+                9: `SELECT st.staff_id, st.first_name || ' ' || st.last_name AS technician,
+    COUNT(sv.service_id) AS services_performed, SUM(sv.actual_labor_hours) AS total_hours
+FROM staff st JOIN services sv ON st.staff_id = sv.staff_id
+JOIN departments d ON st.department_id = d.department_id
+WHERE d.department_name = 'Service'
+GROUP BY st.staff_id, st.first_name, st.last_name`,
+                10: `SELECT s.sale_id, s.sale_date, c.vin, cmk.make_name, cmd.model_name,
+    c.price AS asking_price, s.sale_price, cu.first_name || ' ' || cu.last_name AS customer,
+    st.first_name || ' ' || st.last_name AS salesperson
+FROM sales s JOIN cars c ON s.car_id = c.car_id
+JOIN car_models cmd ON c.model_id = cmd.model_id
+JOIN car_makes cmk ON cmd.make_id = cmk.make_id
+JOIN customers cu ON s.customer_id = cu.customer_id
+JOIN staff st ON s.staff_id = st.staff_id
+ORDER BY s.sale_date DESC`
+            };
+            return queries[queryId] || 'Query not found';
+        }
+    </script>
+</body>
+</html>
+

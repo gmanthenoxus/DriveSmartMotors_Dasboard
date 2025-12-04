@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Use Cases - DriveSmart Motors</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">DriveSmart Motors</a>
+        <ul class="navbar-nav">
+            <li><a href="dashboard.html" class="nav-link">Dashboard</a></li>
+            <li><a href="viewTables.html" class="nav-link">View Tables</a></li>
+            <li><a href="runQueries.html" class="nav-link">Run Queries</a></li>
+            <li><a href="useCases.html" class="nav-link active">Use Cases</a></li>
+            <li><a href="#" class="nav-link" id="logoutBtn">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 class="mb-3">Business Use Cases</h1>
+        
+        <div id="alertContainer"></div>
+        
+        <!-- Use Case Selection Grid -->
+        <div class="use-case-grid mb-3" id="useCaseGrid">
+            <div class="use-case-card" data-usecase="add-customer">
+                <h3>Add New Customer</h3>
+                <p>Register a new customer in the system</p>
+            </div>
+            <div class="use-case-card" data-usecase="record-sale">
+                <h3>Record Sale</h3>
+                <p>Process a new vehicle sale</p>
+            </div>
+            <div class="use-case-card" data-usecase="schedule-service">
+                <h3>Schedule Service</h3>
+                <p>Book a service appointment</p>
+            </div>
+            <div class="use-case-card" data-usecase="add-car">
+                <h3>Add Car to Inventory</h3>
+                <p>Add a new vehicle to stock</p>
+            </div>
+            <div class="use-case-card" data-usecase="update-car-status">
+                <h3>Update Car Status</h3>
+                <p>Change vehicle availability status</p>
+            </div>
+            <div class="use-case-card" data-usecase="add-staff">
+                <h3>Add Staff Member</h3>
+                <p>Register a new employee</p>
+            </div>
+        </div>
+
+        <!-- Forms Container -->
+        <div id="formsContainer"></div>
+    </div>
+
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabaseConfig.js"></script>
+    <script src="app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            await initApp();
+            setupUseCaseSelection();
+        });
+
+        function setupUseCaseSelection() {
+            document.querySelectorAll('.use-case-card').forEach(card => {
+                card.addEventListener('click', () => showForm(card.dataset.usecase));
+            });
+        }
+
+        function showAlert(message, type = 'success') {
+            document.getElementById('alertContainer').innerHTML = 
+                `<div class="alert alert-${type}">${message}</div>`;
+            setTimeout(() => document.getElementById('alertContainer').innerHTML = '', 5000);
+        }
+
+        function showForm(useCase) {
+            const forms = {
+                'add-customer': getAddCustomerForm(),
+                'record-sale': getRecordSaleForm(),
+                'schedule-service': getScheduleServiceForm(),
+                'add-car': getAddCarForm(),
+                'update-car-status': getUpdateCarStatusForm(),
+                'add-staff': getAddStaffForm()
+            };
+            document.getElementById('formsContainer').innerHTML = forms[useCase] || '';
+        }
+
+        function getAddCustomerForm() {
+            return `
+                <div class="card">
+                    <div class="card-header">Add New Customer</div>
+                    <form id="addCustomerForm" onsubmit="addCustomer(event)">
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label">First Name *</label>
+                                <input type="text" class="form-control" name="first_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Last Name *</label>
+                                <input type="text" class="form-control" name="last_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Email *</label>
+                                <input type="email" class="form-control" name="email" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Phone *</label>
+                                <input type="tel" class="form-control" name="phone" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Marketing Opt-In</label>
+                                <select class="form-control" name="market_opt_in">
+                                    <option value="false">No</option>
+                                    <option value="true">Yes</option>
+                                </select>
+                            </div>
+                        </div>
+                        <h4 class="mt-2 mb-1">Address (Optional)</h4>
+                        <div class="grid grid-2">
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label class="form-label">Address Line 1</label>
+                                <input type="text" class="form-control" name="address_line1">
+                            </div>
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label class="form-label">Address Line 2</label>
+                                <input type="text" class="form-control" name="address_line2">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">City</label>
+                                <input type="text" class="form-control" name="city">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Post Code</label>
+                                <input type="text" class="form-control" name="post_code">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary mt-2">Add Customer</button>
+                        <button type="button" class="btn btn-secondary mt-2" onclick="document.getElementById('formsContainer').innerHTML=''">Cancel</button>
+                    </form>
+                </div>`;
+        }
+
+        async function addCustomer(e) {
+            e.preventDefault();
+            const form = e.target;
+
+            // Insert customer first
+            const customerData = {
+                first_name: form.first_name.value,
+                last_name: form.last_name.value,
+                email: form.email.value,
+                phone: form.phone.value,
+                market_opt_in: form.market_opt_in.value === 'true',
+                date_registered: new Date().toISOString().split('T')[0]
+            };
+
+            const { data: customer, error } = await supabaseClient
+                .from('customers')
+                .insert([customerData])
+                .select()
+                .single();
+
+            if (error) { showAlert('Error: ' + error.message, 'error'); return; }
+
+            // If address provided, insert into addresses table
+            if (form.address_line1.value || form.city.value) {
+                const addressData = {
+                    customer_id: customer.customer_id,
+                    address_line1: form.address_line1.value || null,
+                    address_line2: form.address_line2.value || null,
+                    city: form.city.value || null,
+                    post_code: form.post_code.value || null,
+                    is_primary: true
+                };
+
+                const { error: addrError } = await supabaseClient.from('addresses').insert([addressData]);
+                if (addrError) { showAlert('Customer added but address failed: ' + addrError.message, 'warning'); return; }
+            }
+
+            showAlert('Customer added successfully!');
+            form.reset();
+        }
+
+        function getRecordSaleForm() {
+            loadSaleFormData();
+            return `
+                <div class="card">
+                    <div class="card-header">Record New Sale</div>
+                    <form id="recordSaleForm" onsubmit="recordSale(event)">
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label">Select Car *</label>
+                                <select class="form-control" name="car_id" id="carSelect" required>
+                                    <option value="">Loading cars...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Select Customer *</label>
+                                <select class="form-control" name="customer_id" id="customerSelect" required>
+                                    <option value="">Loading customers...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Salesperson *</label>
+                                <select class="form-control" name="staff_id" id="staffSelect" required>
+                                    <option value="">Loading staff...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Sale Price (£) *</label>
+                                <input type="number" class="form-control" name="sale_price" step="0.01" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Payment Method *</label>
+                                <select class="form-control" name="payment_method" required>
+                                    <option value="Cash">Cash</option>
+                                    <option value="Card">Card</option>
+                                    <option value="Finance">Finance</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Deposit Paid (£)</label>
+                                <input type="number" class="form-control" name="deposit_paid" step="0.01" value="0">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-success mt-2">Complete Sale</button>
+                        <button type="button" class="btn btn-secondary mt-2" onclick="document.getElementById('formsContainer').innerHTML=''">Cancel</button>
+                    </form>
+                </div>`;
+        }
+
+        async function loadSaleFormData() {
+            // Load available cars
+            const { data: cars } = await supabaseClient
+                .from('cars')
+                .select('car_id, vin, price, car_models (model_name, car_makes (make_name))')
+                .eq('status', 'Available');
+
+            const carSelect = document.getElementById('carSelect');
+            if (carSelect && cars) {
+                carSelect.innerHTML = '<option value="">Select a car...</option>' +
+                    cars.map(c => `<option value="${c.car_id}">${c.car_models?.car_makes?.make_name} ${c.car_models?.model_name} - £${c.price?.toLocaleString()}</option>`).join('');
+            }
+
+            // Load customers
+            const { data: customers } = await supabaseClient.from('customers').select('customer_id, first_name, last_name');
+            const customerSelect = document.getElementById('customerSelect');
+            if (customerSelect && customers) {
+                customerSelect.innerHTML = '<option value="">Select a customer...</option>' +
+                    customers.map(c => `<option value="${c.customer_id}">${c.first_name} ${c.last_name}</option>`).join('');
+            }
+
+            // Load sales staff - filter by Sales department
+            const { data: staff } = await supabaseClient
+                .from('staff')
+                .select('staff_id, first_name, last_name, department_id, departments!inner (department_name)')
+                .eq('departments.department_name', 'Sales');
+            const staffSelect = document.getElementById('staffSelect');
+            if (staffSelect && staff) {
+                staffSelect.innerHTML = '<option value="">Select salesperson...</option>' +
+                    staff.map(s => `<option value="${s.staff_id}">${s.first_name} ${s.last_name}</option>`).join('');
+            }
+        }
+
+        async function recordSale(e) {
+            e.preventDefault();
+            const form = e.target;
+            const data = {
+                car_id: parseInt(form.car_id.value),
+                customer_id: parseInt(form.customer_id.value),
+                staff_id: parseInt(form.staff_id.value),
+                sale_price: parseFloat(form.sale_price.value),
+                payment_method: form.payment_method.value,
+                deposit_paid: parseFloat(form.deposit_paid.value) || 0,
+                sale_date: new Date().toISOString().split('T')[0],
+                finance_approved: form.payment_method.value === 'Finance'
+            };
+
+            const { error } = await supabaseClient.from('sales').insert([data]);
+            if (error) { showAlert('Error: ' + error.message, 'error'); return; }
+
+            // Update car status to Sold
+            await supabaseClient.from('cars').update({ status: 'Sold' }).eq('car_id', data.car_id);
+            showAlert('Sale recorded successfully!');
+            form.reset();
+            loadSaleFormData();
+        }
+
+        function getScheduleServiceForm() {
+            loadServiceFormData();
+            return `
+                <div class="card">
+                    <div class="card-header">🔧 Schedule Service</div>
+                    <form id="scheduleServiceForm" onsubmit="scheduleService(event)">
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label">Select Car *</label>
+                                <select class="form-control" name="car_id" id="serviceCarSelect" required>
+                                    <option value="">Loading cars...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Service Type *</label>
+                                <select class="form-control" name="service_type_id" id="serviceTypeSelect" required>
+                                    <option value="">Loading service types...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Technician *</label>
+                                <select class="form-control" name="staff_id" id="technicianSelect" required>
+                                    <option value="">Loading technicians...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Service Date *</label>
+                                <input type="date" class="form-control" name="service_date" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Labor Hours</label>
+                                <input type="number" class="form-control" name="actual_labor_hours" step="0.5" value="1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Parts Cost (£)</label>
+                                <input type="number" class="form-control" name="parts_cost" step="0.01" value="0">
+                            </div>
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label class="form-label">Notes</label>
+                                <textarea class="form-control" name="notes" rows="3"></textarea>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary mt-2">Schedule Service</button>
+                        <button type="button" class="btn btn-secondary mt-2" onclick="document.getElementById('formsContainer').innerHTML=''">Cancel</button>
+                    </form>
+                </div>`;
+        }
+
+        async function loadServiceFormData() {
+            const { data: cars } = await supabaseClient
+                .from('cars')
+                .select('car_id, vin, car_models (model_name, car_makes (make_name))')
+                .eq('status', 'Sold');
+            const carSelect = document.getElementById('serviceCarSelect');
+            if (carSelect && cars) {
+                carSelect.innerHTML = '<option value="">Select a car...</option>' +
+                    cars.map(c => `<option value="${c.car_id}">${c.car_models?.car_makes?.make_name} ${c.car_models?.model_name} (${c.vin})</option>`).join('');
+            }
+
+            const { data: types } = await supabaseClient.from('service_types').select('*');
+            const typeSelect = document.getElementById('serviceTypeSelect');
+            if (typeSelect && types) {
+                typeSelect.innerHTML = '<option value="">Select service type...</option>' +
+                    types.map(t => `<option value="${t.service_type_id}">${t.service_name} - £${t.standard_hourly_rate}/hr</option>`).join('');
+            }
+
+            // Load service technicians - filter by Service department
+            const { data: staff } = await supabaseClient
+                .from('staff')
+                .select('staff_id, first_name, last_name, department_id, departments!inner (department_name)')
+                .eq('departments.department_name', 'Service');
+            const techSelect = document.getElementById('technicianSelect');
+            if (techSelect && staff) {
+                techSelect.innerHTML = '<option value="">Select technician...</option>' +
+                    staff.map(s => `<option value="${s.staff_id}">${s.first_name} ${s.last_name}</option>`).join('');
+            }
+        }
+
+        async function scheduleService(e) {
+            e.preventDefault();
+            const form = e.target;
+            const serviceDate = new Date(form.service_date.value);
+            const nextServiceDate = new Date(serviceDate);
+            nextServiceDate.setMonth(nextServiceDate.getMonth() + 6);
+
+            const data = {
+                car_id: parseInt(form.car_id.value),
+                service_type_id: parseInt(form.service_type_id.value),
+                staff_id: parseInt(form.staff_id.value),
+                service_date: form.service_date.value,
+                actual_labor_hours: parseFloat(form.actual_labor_hours.value) || 1,
+                parts_cost: parseFloat(form.parts_cost.value) || 0,
+                notes: form.notes.value || null,
+                next_service_date: nextServiceDate.toISOString().split('T')[0]
+            };
+
+            const { error } = await supabaseClient.from('services').insert([data]);
+            if (error) { showAlert('Error: ' + error.message, 'error'); return; }
+            showAlert('Service scheduled successfully!');
+            form.reset();
+        }
+
+        function getAddCarForm() {
+            loadCarFormData();
+            return `
+                <div class="card">
+                    <div class="card-header">Add Car to Inventory</div>
+                    <form id="addCarForm" onsubmit="addCar(event)">
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label">VIN *</label>
+                                <input type="text" class="form-control" name="vin" maxlength="17" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Model *</label>
+                                <select class="form-control" name="model_id" id="modelSelect" required>
+                                    <option value="">Loading models...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Year *</label>
+                                <input type="number" class="form-control" name="year" min="2000" max="2025" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Colour *</label>
+                                <input type="text" class="form-control" name="colour" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Mileage *</label>
+                                <input type="number" class="form-control" name="mileage" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Fuel Type *</label>
+                                <select class="form-control" name="fuel_type" required>
+                                    <option value="Petrol">Petrol</option>
+                                    <option value="Diesel">Diesel</option>
+                                    <option value="Electric">Electric</option>
+                                    <option value="Hybrid">Hybrid</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Transmission *</label>
+                                <select class="form-control" name="transmission" required>
+                                    <option value="Automatic">Automatic</option>
+                                    <option value="Manual">Manual</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Price (£) *</label>
+                                <input type="number" class="form-control" name="price" step="0.01" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary mt-2">Add Car</button>
+                        <button type="button" class="btn btn-secondary mt-2" onclick="document.getElementById('formsContainer').innerHTML=''">Cancel</button>
+                    </form>
+                </div>`;
+        }
+
+        async function loadCarFormData() {
+            const { data: models } = await supabaseClient
+                .from('car_models')
+                .select('model_id, model_name, car_makes (make_name)');
+            const modelSelect = document.getElementById('modelSelect');
+            if (modelSelect && models) {
+                modelSelect.innerHTML = '<option value="">Select model...</option>' +
+                    models.map(m => `<option value="${m.model_id}">${m.car_makes?.make_name} ${m.model_name}</option>`).join('');
+            }
+        }
+
+        async function addCar(e) {
+            e.preventDefault();
+            const form = e.target;
+            const data = {
+                vin: form.vin.value,
+                model_id: parseInt(form.model_id.value),
+                year: parseInt(form.year.value),
+                colour: form.colour.value,
+                mileage: parseInt(form.mileage.value),
+                fuel_type: form.fuel_type.value,
+                transmission: form.transmission.value,
+                price: parseFloat(form.price.value),
+                status: 'Available',
+                purchase_date: new Date().toISOString().split('T')[0]
+            };
+
+            const { error } = await supabaseClient.from('cars').insert([data]);
+            if (error) { showAlert('Error: ' + error.message, 'error'); return; }
+            showAlert('Car added to inventory!');
+            form.reset();
+        }
+
+        function getUpdateCarStatusForm() {
+            loadUpdateCarData();
+            return `
+                <div class="card">
+                    <div class="card-header">Update Car Status</div>
+                    <form id="updateCarForm" onsubmit="updateCarStatus(event)">
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label">Select Car *</label>
+                                <select class="form-control" name="car_id" id="updateCarSelect" required>
+                                    <option value="">Loading cars...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">New Status *</label>
+                                <select class="form-control" name="status" required>
+                                    <option value="Available">Available</option>
+                                    <option value="Reserved">Reserved</option>
+                                    <option value="Sold">Sold</option>
+                                    <option value="In Service">In Service</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary mt-2">Update Status</button>
+                        <button type="button" class="btn btn-secondary mt-2" onclick="document.getElementById('formsContainer').innerHTML=''">Cancel</button>
+                    </form>
+                </div>`;
+        }
+
+        async function loadUpdateCarData() {
+            const { data: cars } = await supabaseClient
+                .from('cars')
+                .select('car_id, vin, status, car_models (model_name, car_makes (make_name))');
+            const carSelect = document.getElementById('updateCarSelect');
+            if (carSelect && cars) {
+                carSelect.innerHTML = '<option value="">Select a car...</option>' +
+                    cars.map(c => `<option value="${c.car_id}">${c.car_models?.car_makes?.make_name} ${c.car_models?.model_name} - ${c.status}</option>`).join('');
+            }
+        }
+
+        async function updateCarStatus(e) {
+            e.preventDefault();
+            const form = e.target;
+            const { error } = await supabaseClient
+                .from('cars')
+                .update({ status: form.status.value })
+                .eq('car_id', parseInt(form.car_id.value));
+            if (error) { showAlert('Error: ' + error.message, 'error'); return; }
+            showAlert('Car status updated!');
+            loadUpdateCarData();
+        }
+
+        function getAddStaffForm() {
+            loadStaffFormData();
+            return `
+                <div class="card">
+                    <div class="card-header">👨‍💼 Add Staff Member</div>
+                    <form id="addStaffForm" onsubmit="addStaff(event)">
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label">First Name *</label>
+                                <input type="text" class="form-control" name="first_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Last Name *</label>
+                                <input type="text" class="form-control" name="last_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Email *</label>
+                                <input type="email" class="form-control" name="email" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Phone *</label>
+                                <input type="tel" class="form-control" name="phone" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Department *</label>
+                                <select class="form-control" name="department_id" id="departmentSelect" required>
+                                    <option value="">Loading departments...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Position *</label>
+                                <input type="text" class="form-control" name="position" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Salary (£)</label>
+                                <input type="number" class="form-control" name="salary" step="0.01">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Hire Date</label>
+                                <input type="date" class="form-control" name="hire_date" value="${new Date().toISOString().split('T')[0]}">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary mt-2">Add Staff</button>
+                        <button type="button" class="btn btn-secondary mt-2" onclick="document.getElementById('formsContainer').innerHTML=''">Cancel</button>
+                    </form>
+                </div>`;
+        }
+
+        async function loadStaffFormData() {
+            const { data: depts } = await supabaseClient.from('departments').select('*');
+            const deptSelect = document.getElementById('departmentSelect');
+            if (deptSelect && depts) {
+                deptSelect.innerHTML = '<option value="">Select department...</option>' +
+                    depts.map(d => `<option value="${d.department_id}">${d.department_name}</option>`).join('');
+            }
+        }
+
+        async function addStaff(e) {
+            e.preventDefault();
+            const form = e.target;
+            const data = {
+                first_name: form.first_name.value,
+                last_name: form.last_name.value,
+                email: form.email.value,
+                phone: form.phone.value,
+                department_id: parseInt(form.department_id.value),
+                position: form.position.value,
+                salary: parseFloat(form.salary.value) || null,
+                hire_date: form.hire_date.value
+            };
+
+            const { error } = await supabaseClient.from('staff').insert([data]);
+            if (error) { showAlert('Error: ' + error.message, 'error'); return; }
+            showAlert('Staff member added!');
+            form.reset();
+        }
+    </script>
+</body>
+</html>
+

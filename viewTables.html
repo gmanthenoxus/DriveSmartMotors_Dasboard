@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>View Tables - DriveSmart Motors</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">DriveSmart Motors</a>
+        <ul class="navbar-nav">
+            <li><a href="dashboard.html" class="nav-link">Dashboard</a></li>
+            <li><a href="viewTables.html" class="nav-link active">View Tables</a></li>
+            <li><a href="runQueries.html" class="nav-link">Run Queries</a></li>
+            <li><a href="useCases.html" class="nav-link">Use Cases</a></li>
+            <li><a href="#" class="nav-link" id="logoutBtn">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 class="mb-3">View Database Tables</h1>
+        
+        <div class="grid" style="grid-template-columns: 250px minmax(0, 1fr);">
+            <!-- Table List Sidebar -->
+            <div class="card">
+                <div class="card-header">Select Table</div>
+                <div class="query-list" id="tableList">
+                    <div class="query-item" data-table="cars">Cars</div>
+                    <div class="query-item" data-table="car_makes">Car Makes</div>
+                    <div class="query-item" data-table="car_models">Car Models</div>
+                    <div class="query-item" data-table="customers">Customers</div>
+                    <div class="query-item" data-table="addresses">Addresses</div>
+                    <div class="query-item" data-table="staff">Staff</div>
+                    <div class="query-item" data-table="departments">Departments</div>
+                    <div class="query-item" data-table="sales">Sales</div>
+                    <div class="query-item" data-table="services">Services</div>
+                    <div class="query-item" data-table="service_types">Service Types</div>
+                </div>
+            </div>
+
+            <!-- Table Data Display -->
+            <div class="card" style="min-width: 0; overflow: hidden;">
+                <div class="card-header">
+                    <span id="tableTitle">Select a table to view data</span>
+                    <span id="recordCount" style="float: right; font-weight: normal; color: var(--text-secondary);"></span>
+                </div>
+                <div id="alertContainer"></div>
+                <div class="table-container" id="tableData" style="max-height: 600px;">
+                    <p class="text-center" style="padding: 3rem; color: var(--text-secondary);">
+                        Click on a table from the left panel to view its data
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabaseConfig.js"></script>
+    <script src="app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            await initApp();
+            setupTableSelection();
+        });
+
+        function setupTableSelection() {
+            const tableItems = document.querySelectorAll('.query-item[data-table]');
+            tableItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    // Remove active class from all items
+                    tableItems.forEach(i => i.classList.remove('active'));
+                    // Add active class to clicked item
+                    item.classList.add('active');
+                    // Load table data
+                    loadTableData(item.dataset.table, item.textContent.trim());
+                });
+            });
+        }
+
+        async function loadTableData(tableName, displayName) {
+            const tableTitle = document.getElementById('tableTitle');
+            const tableData = document.getElementById('tableData');
+            const recordCount = document.getElementById('recordCount');
+            const alertContainer = document.getElementById('alertContainer');
+
+            tableTitle.textContent = displayName;
+            tableData.innerHTML = '<p class="text-center"><span class="spinner"></span> Loading...</p>';
+            alertContainer.innerHTML = '';
+
+            try {
+                console.log(`Loading table: ${tableName}`);
+                const { data, error, count } = await supabaseClient
+                    .from(tableName)
+                    .select('*', { count: 'exact' })
+                    .limit(100);
+
+                console.log(`Table ${tableName} result:`, { data, error, count });
+
+                if (error) {
+                    console.error(`Error loading ${tableName}:`, error);
+                    throw error;
+                }
+
+                if (!data || data.length === 0) {
+                    tableData.innerHTML = '<p class="text-center" style="padding: 2rem;">No data found in this table. Check if the table has data in Supabase.</p>';
+                    recordCount.textContent = '0 records';
+                    return;
+                }
+
+                recordCount.textContent = `${count} records (showing first 100)`;
+                
+                // Get column headers from first row
+                const columns = Object.keys(data[0]);
+                
+                // Build table HTML
+                let html = '<table><thead><tr>';
+                columns.forEach(col => {
+                    html += `<th>${formatColumnName(col)}</th>`;
+                });
+                html += '</tr></thead><tbody>';
+                
+                data.forEach(row => {
+                    html += '<tr>';
+                    columns.forEach(col => {
+                        let value = row[col];
+                        // Handle nested objects (from foreign keys)
+                        if (typeof value === 'object' && value !== null) {
+                            // Extract meaningful value from nested object
+                            value = extractDisplayValue(value);
+                        }
+                        // Format dates
+                        if (col.includes('date') && value && !isNaN(Date.parse(value))) {
+                            value = new Date(value).toLocaleDateString();
+                        }
+                        // Format prices
+                        if ((col.includes('price') || col.includes('cost') || col.includes('salary')) && value && typeof value === 'number') {
+                            value = '£' + parseFloat(value).toLocaleString();
+                        }
+                        // Handle null values
+                        if (value === null || value === undefined) {
+                            value = '<span style="color: #999;">-</span>';
+                        }
+                        // Handle boolean values
+                        if (typeof value === 'boolean') {
+                            value = value ? '✅' : '❌';
+                        }
+                        html += `<td>${value}</td>`;
+                    });
+                    html += '</tr>';
+                });
+                
+                html += '</tbody></table>';
+                tableData.innerHTML = html;
+
+            } catch (error) {
+                alertContainer.innerHTML = `<div class="alert alert-error">Error loading table: ${error.message}</div>`;
+                tableData.innerHTML = '';
+            }
+        }
+
+        function formatColumnName(name) {
+            return name
+                .replace(/_/g, ' ')
+                .replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        // Extract meaningful display value from nested objects
+        function extractDisplayValue(obj) {
+            if (!obj || typeof obj !== 'object') return obj;
+            // Try common name fields first
+            if (obj.name) return obj.name;
+            if (obj.first_name && obj.last_name) return `${obj.first_name} ${obj.last_name}`;
+            if (obj.make_name) return obj.make_name;
+            if (obj.model_name) return obj.model_name;
+            if (obj.department_name) return obj.department_name;
+            if (obj.service_name) return obj.service_name;
+            if (obj.email) return obj.email;
+            if (obj.vin) return obj.vin;
+            // Fallback: return first string value or ID
+            for (const key of Object.keys(obj)) {
+                if (typeof obj[key] === 'string' && obj[key].length > 0) return obj[key];
+            }
+            if (obj.id) return obj.id;
+            return JSON.stringify(obj).substring(0, 30) + '...';
+        }
+    </script>
+</body>
+</html>
+

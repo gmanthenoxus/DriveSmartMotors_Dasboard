@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - DriveSmart Motors</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="navbar-brand">DriveSmart Motors</a>
+        <ul class="navbar-nav">
+            <li><a href="dashboard.html" class="nav-link active">Dashboard</a></li>
+            <li><a href="viewTables.html" class="nav-link">View Tables</a></li>
+            <li><a href="runQueries.html" class="nav-link">Run Queries</a></li>
+            <li><a href="useCases.html" class="nav-link">Use Cases</a></li>
+            <li><a href="#" class="nav-link" id="logoutBtn">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 class="mb-3">Dashboard</h1>
+        
+        <!-- Statistics Cards -->
+        <div class="grid grid-4 mb-3">
+            <div class="stat-card">
+                <div class="stat-number" id="totalCars">-</div>
+                <div class="stat-label">Total Cars</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #22c55e, #16a34a);">
+                <div class="stat-number" id="availableCars">-</div>
+                <div class="stat-label">Available</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
+                <div class="stat-number" id="totalCustomers">-</div>
+                <div class="stat-label">Customers</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed);">
+                <div class="stat-number" id="totalSales">-</div>
+                <div class="stat-label">Total Sales</div>
+            </div>
+        </div>
+
+        <div class="grid grid-2">
+            <!-- Recent Sales -->
+            <div class="card">
+                <div class="card-header">Recent Sales</div>
+                <div class="table-container" id="recentSalesTable">
+                    <p class="text-center">Loading...</p>
+                </div>
+            </div>
+
+            <!-- Available Inventory -->
+            <div class="card">
+                <div class="card-header">Available Inventory</div>
+                <div class="table-container" id="availableInventoryTable">
+                    <p class="text-center">Loading...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monthly Revenue -->
+        <div class="card mt-3">
+            <div class="card-header">Sales Summary</div>
+            <div id="salesSummary">
+                <p class="text-center">Loading sales data...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabaseConfig.js"></script>
+    <script src="app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            await initApp();
+            await loadDashboardData();
+        });
+
+        async function loadDashboardData() {
+            // Load statistics
+            const [carsResult, availableResult, customersResult, salesResult] = await Promise.all([
+                supabaseClient.from('cars').select('*', { count: 'exact', head: true }),
+                supabaseClient.from('cars').select('*', { count: 'exact', head: true }).eq('status', 'Available'),
+                supabaseClient.from('customers').select('*', { count: 'exact', head: true }),
+                supabaseClient.from('sales').select('*', { count: 'exact', head: true })
+            ]);
+
+            document.getElementById('totalCars').textContent = carsResult.count || 0;
+            document.getElementById('availableCars').textContent = availableResult.count || 0;
+            document.getElementById('totalCustomers').textContent = customersResult.count || 0;
+            document.getElementById('totalSales').textContent = salesResult.count || 0;
+
+            // Load recent sales
+            await loadRecentSales();
+            
+            // Load available inventory
+            await loadAvailableInventory();
+            
+            // Load sales summary
+            await loadSalesSummary();
+        }
+
+        async function loadRecentSales() {
+            const { data, error } = await supabaseClient
+                .from('sales')
+                .select(`
+                    sale_id,
+                    sale_date,
+                    sale_price,
+                    customers (first_name, last_name),
+                    cars (vin, car_models (model_name, car_makes (make_name)))
+                `)
+                .order('sale_date', { ascending: false })
+                .limit(5);
+
+            const container = document.getElementById('recentSalesTable');
+            if (error || !data?.length) {
+                container.innerHTML = '<p class="text-center">No recent sales</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr><th>Date</th><th>Car</th><th>Customer</th><th>Price</th></tr>
+                    </thead>
+                    <tbody>
+                        ${data.map(s => `
+                            <tr>
+                                <td>${new Date(s.sale_date).toLocaleDateString()}</td>
+                                <td>${s.cars?.car_models?.car_makes?.make_name || ''} ${s.cars?.car_models?.model_name || ''}</td>
+                                <td>${s.customers?.first_name || ''} ${s.customers?.last_name || ''}</td>
+                                <td>£${s.sale_price?.toLocaleString() || 0}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function loadAvailableInventory() {
+            const { data, error } = await supabaseClient
+                .from('cars')
+                .select(`car_id, year, price, car_models (model_name, car_makes (make_name))`)
+                .eq('status', 'Available')
+                .order('price', { ascending: false })
+                .limit(5);
+
+            const container = document.getElementById('availableInventoryTable');
+            if (error || !data?.length) {
+                container.innerHTML = '<p class="text-center">No available cars</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead><tr><th>Car</th><th>Year</th><th>Price</th></tr></thead>
+                    <tbody>
+                        ${data.map(c => `
+                            <tr>
+                                <td>${c.car_models?.car_makes?.make_name || ''} ${c.car_models?.model_name || ''}</td>
+                                <td>${c.year}</td>
+                                <td>£${c.price?.toLocaleString() || 0}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function loadSalesSummary() {
+            const { data, error } = await supabaseClient.from('sales').select('sale_price');
+            const container = document.getElementById('salesSummary');
+            
+            if (error || !data?.length) {
+                container.innerHTML = '<p class="text-center">No sales data available</p>';
+                return;
+            }
+
+            const total = data.reduce((sum, s) => sum + (s.sale_price || 0), 0);
+            const avg = total / data.length;
+
+            container.innerHTML = `
+                <div class="grid grid-3 text-center">
+                    <div><h3>£${total.toLocaleString()}</h3><p>Total Revenue</p></div>
+                    <div><h3>£${Math.round(avg).toLocaleString()}</h3><p>Average Sale</p></div>
+                    <div><h3>${data.length}</h3><p>Total Transactions</p></div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
+
